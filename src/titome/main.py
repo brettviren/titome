@@ -5,6 +5,7 @@ import os
 # import pytz
 import arrow
 import click
+from click.core import ParameterSource
 from pathlib import Path
 from datetime import datetime
 import parsedatetime as pdt
@@ -12,6 +13,9 @@ from configparser import RawConfigParser
 
 from rich.table import Table
 from rich.console import Console
+
+from titome.completions import add_completions
+
 console = Console()
 
 
@@ -98,7 +102,41 @@ def parse_date(text):
     # console.print(arw.humanize())
 
 
-@click.command()
+class DefaultGroup(click.Group):
+    """A command that may instead run a subcommand named by its first argument.
+
+    Any other arguments are parsed as for a plain click.Command.
+    """
+    allow_extra_args = False
+    allow_interspersed_args = True
+    collect_usage_pieces = click.Command.collect_usage_pieces
+
+    def parse_args(self, ctx, args):
+        if args and args[0] in self.commands:
+            click.Command.parse_args(self, ctx, [])
+            ctx.args = list(args)
+            return ctx.args
+        return click.Command.parse_args(self, ctx, args)
+
+    def invoke(self, ctx):
+        if not ctx.args:
+            return click.Command.invoke(self, ctx)
+        name, *args = ctx.args
+        cmd = self.commands[name]
+        # No parent context, else the usage shows "titome [WHEN]... <name>".
+        with cmd.make_context(f"{ctx.info_name} {name}", args) as sub:
+            return cmd.invoke(sub)
+
+
+def complete_when(ctx, param, incomplete):
+    """Offer the subcommands, but only as the first argument."""
+    if any(ctx.get_parameter_source(name) != ParameterSource.DEFAULT
+           for name in ctx.params):
+        return []
+    return [name for name in ctx.command.commands if name.startswith(incomplete)]
+
+
+@click.command(cls=DefaultGroup, invoke_without_command=True)
 @click.option("-c", "--config", default=None,
               type=click.Path(dir_okay=False, file_okay=True),
               help="Configuration file")
@@ -107,7 +145,7 @@ def parse_date(text):
 @click.option("-t", "--times",
               default="9,10,11,12,13,14,15,16,17,18",
               help="Specific times to display")
-@click.argument("when", nargs=-1)
+@click.argument("when", nargs=-1, shell_complete=complete_when)
 def main(config, zones, times, when):
     cfg = get_config(config)
 
@@ -133,6 +171,9 @@ def main(config, zones, times, when):
 
     console.print(table)
     # console.rule(f'[bold red]{when}')
+
+
+add_completions(main, "titome")
 
 
 if __name__ == '__main__':

@@ -72,6 +72,24 @@ tomorrow: Monday 09/16
 └──────┴────┴────┴────┘
 #+end_example
 
+* Shell completion
+:PROPERTIES:
+:CUSTOM_ID: completion
+:END:
+
+
+Completion code can be generated for bash, zsh and fish:
+
+#+begin_example
+titome completions                  # print code for the current shell
+titome completions -s fish          # ... for a given shell
+titome completions -i               # install it where bash or fish finds it
+titome completions -s zsh -o ~/.zfunc/_titome
+#+end_example
+
+For zsh, put ~fpath+=~/.zfunc~ before ~compinit~ in =~/.zshrc=.  An existing file is
+only overwritten with ~-f/--force~.
+
 * Configuration
 :PROPERTIES:
 :CUSTOM_ID: config
