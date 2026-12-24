@@ -90,6 +90,9 @@ titome completions -s zsh -o ~/.zfunc/_titome
 For zsh, put ~fpath+=~/.zfunc~ before ~compinit~ in =~/.zshrc=.  An existing file is
 only overwritten with ~-f/--force~.
 
+Besides commands and options, this completes ~-z/--zones~ from the sections of the
+configuration file.
+
 * Configuration
 :PROPERTIES:
 :CUSTOM_ID: config

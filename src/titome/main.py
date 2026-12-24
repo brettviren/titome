@@ -6,6 +6,7 @@ import os
 import arrow
 import click
 from click.core import ParameterSource
+from click.shell_completion import CompletionItem
 from pathlib import Path
 from datetime import datetime
 import parsedatetime as pdt
@@ -49,6 +50,14 @@ def table_test():
     console.print(table)
 
 
+def config_paths():
+    '''
+    Where to look for a config file if none is given, in order.
+    '''
+    ch = Path(os.environ.get('XDG_CONFIG_HOME', Path.home() / ".config"))
+    return [ch / "titome" / "titome.cfg", Path.home() / ".titome.cfg"]
+
+
 def get_config(filename):
     cfg = RawConfigParser()
     cfg.optionxform = lambda option: option
@@ -60,11 +69,9 @@ def get_config(filename):
     except TypeError:
         pass
 
-    ch = Path(os.environ.get('XDG_CONFIG_HOME', Path.home() / ".config"))
-    xdg = ch / "titome" / "titome.cfg"
+    xdg, old = config_paths()
     if xdg.exists():
         return get_config(xdg)
-    old = Path.home() / ".titome.cfg"
     if old.exists():
         return get_config(old)
 
@@ -136,11 +143,26 @@ def complete_when(ctx, param, incomplete):
     return [name for name in ctx.command.commands if name.startswith(incomplete)]
 
 
+def complete_zones(ctx, param, incomplete):
+    """Offer the config sections."""
+    try:
+        filename = ctx.params.get("config")
+        if filename is None:  # get_config(None) may write a default file
+            filename = next(p for p in config_paths() if p.exists())
+        cfg = get_config(filename)
+        return [CompletionItem(name, help=" ".join(cfg[name]))
+                for name in cfg.sections()
+                if name.startswith(incomplete) and " " not in name]
+    except Exception:  # a traceback would garble the command line being typed
+        return []
+
+
 @click.command(cls=DefaultGroup, invoke_without_command=True)
 @click.option("-c", "--config", default=None,
               type=click.Path(dir_okay=False, file_okay=True),
               help="Configuration file")
 @click.option("-z", "--zones", default="zones",
+              shell_complete=complete_zones,
               help="The config section to read")
 @click.option("-t", "--times",
               default="9,10,11,12,13,14,15,16,17,18",
